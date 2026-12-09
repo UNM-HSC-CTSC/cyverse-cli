@@ -10,19 +10,25 @@ ARG MINIFORGE_VERSION=26.7.2-0
 # Runs as root on purpose: DE batch steps ignore the Tool's UID setting and get
 # no securityContext, and the /de-app-work volume is created root-owned without
 # an fsGroup, so a non-root user could not write its outputs. Root also lets a
-# user's init.sh apt-get install without sudo.
+# user's init.sh apt-get install without sudo; sudo is still installed (a no-op
+# for root) so commands copied from CloudShell, where it's needed, work as-is.
+#
+# PATH matches CloudShell so installs "just work": /root/.local/bin (pip --user,
+# pipx, uv tool) is the root equivalent of CloudShell's ~/.local/bin, and
+# /usr/games is where Ubuntu puts packages like cowsay. /usr/games goes last so
+# it never shadows a real command.
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=America/Denver \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
-    PATH=/opt/conda/bin:$PATH
+    PATH=/opt/conda/bin:/root/.local/bin:$PATH:/usr/games
 
 # The apt lists are removed to keep the image small, so init.sh must run
 # `apt-get update` before installing anything.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     ca-certificates curl wget git bzip2 unzip zip xz-utils \
-    build-essential tzdata less vim-tiny && \
+    build-essential tzdata sudo && \
     ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 

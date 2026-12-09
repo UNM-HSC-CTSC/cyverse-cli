@@ -98,6 +98,24 @@ check "exit 0" [ "$rc" -eq 0 ]
 check "combined output" [ "$(cat "$W/combined.csv" 2>/dev/null | tr -d '\n')" = ab ]
 
 # -----------------------------------------------------------------------------
+echo "== sudo works as root; /usr/games and /root/.local/bin are on PATH"
+new_case paths
+cat > "$W/init.sh" <<'EOF'
+set -e
+sudo apt-get update -qq && sudo apt-get install -y -qq cowsay > /dev/null
+EOF
+cat > "$W/run.sh" <<'EOF'
+set -e
+cowsay moo
+case ":$PATH:" in *:/root/.local/bin:*) echo "local-bin-on-path" ;; esac
+EOF
+run_case --init init.sh --run run.sh
+check "exit 0" [ "$rc" -eq 0 ]
+check "cowsay found via /usr/games" grep -q 'moo' "$W/logs/step-0.stdout.log"
+check "/root/.local/bin on PATH" grep -qx 'local-bin-on-path' "$W/logs/step-0.stdout.log"
+[ "$rc" -eq 0 ] || show_logs
+
+# -----------------------------------------------------------------------------
 echo "== missing run script"
 new_case no-run
 run_case --init init.sh
